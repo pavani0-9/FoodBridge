@@ -636,3 +636,13 @@ The project demonstrates the application of React, Spring Boot, REST APIs, Sprin
 
 **GitHub Repository:**  
 https://github.com/pavani0-9/FoodBridge
+
+## Frontend prototype
+
+Run the app from the `frontend` directory with `npm install` followed by `npm run dev`.
+
+The prototype supports donor, recipient, and delivery-agent accounts. Donors can list food as Hot, Cool (including curd and ice cream), Sweet, Fruits, or Vegetables. Matching food from the same location is shown as one listing; a reservation is allocated to the contributing donors, prioritizing the soonest expiry. Recipients choose an available courier at checkout. For tipped deliveries, pickup OTPs become available automatically two minutes after courier payment is confirmed; for no-tip deliveries, the donor generates the OTP when confirming the pickup. The selected agent confirms delivery with each code.
+
+Recipients can add an optional courier tip. When the courier or recipient confirms arrival, the recipient can record handing over a cash tip for courier confirmation or choose a demo PhonePe, Google Pay, or Paytm payment. For cash, the courier confirms receipt before the two-minute OTP timer starts. Online methods do not open a payment app or charge money. Built-in demo couriers are always available; sign in as `asha@foodbridge.demo` with password `demo123` to test an agent handoff.
+
+This workflow stores accounts, inventory, reservations, tips, and one-time codes in browser `localStorage`. It is for demonstration only: it does not provide production authentication, secure server-side OTP verification, SMS delivery, real UPI payments, or transactional inventory updates.
