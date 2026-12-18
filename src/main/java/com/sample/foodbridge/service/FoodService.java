@@ -1,12 +1,14 @@
 
-package com.example.demo.service;
 
-import com.example.demo.model.FoodDonation;
-import com.example.demo.model.FoodStatus;
-import com.example.demo.repository.FoodRepository;
+package com.sample.foodbridge.service;
+
+import com.sample.foodbridge.models.FoodDonation;
+import com.sample.foodbridge.models.FoodStatus;
+import com.sample.foodbridge.repository.FoodRepository;
 
 import org.springframework.stereotype.Service;
 import java.util.List;
+
 
 @Service
 public class FoodService {
