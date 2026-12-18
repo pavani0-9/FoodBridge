@@ -1,7 +1,7 @@
 
-package com.example.demo.model;
-
+package com.sample.foodbridge.models;
 import jakarta.persistence.*;
+
 import java.time.LocalDate;
 
 @Entity

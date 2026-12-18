@@ -1,10 +1,14 @@
 
-package com.example.demo.repository;
+package com.sample.foodbridge.repository;
 
-import com.example.demo.model.FoodDonation;
-import com.example.demo.model.FoodStatus;
+
+import com.sample.foodbridge.models.FoodDonation;
+import com.sample.foodbridge.models.FoodStatus;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
+
+
 
 public interface FoodRepository
         extends JpaRepository<FoodDonation, Long> {

@@ -1,8 +1,8 @@
 
-package com.example.demo.controller;
+package com.sample.foodbridge.controller;
 
-import com.example.demo.model.FoodDonation;
-import com.example.demo.service.FoodService;
+import com.sample.foodbridge.models.FoodDonation;
+import com.sample.foodbridge.service.FoodService;
 
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
