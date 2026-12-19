@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   demoDeliveryAgents,
   getDashboardPath
@@ -68,6 +68,10 @@ export default function Login() {
       </form>
       <p className="demo-login-hint">
         Demo courier login: <strong>asha@foodbridge.demo</strong> / <strong>demo123</strong>
+      </p>
+      <p className="demo-login-hint">
+        Demo couriers are local-only. To appear in recipient reservations,{" "}
+        <Link to="/register?role=deliveryAgent">register a delivery-agent account</Link>.
       </p>
     </div>
   );

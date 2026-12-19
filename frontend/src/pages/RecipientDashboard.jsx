@@ -125,6 +125,7 @@ export default function RecipientDashboard() {
   );
   const [orders, setOrders] = useState(() => readOrders(user?.email));
   const [agents, setAgents] = useState([]);
+  const [agentsLoaded, setAgentsLoaded] = useState(!userId);
   const [required, setRequired] = useState({});
   const [selectedAgents, setSelectedAgents] = useState({});
   const [tipAmounts, setTipAmounts] = useState({});
@@ -143,21 +144,12 @@ export default function RecipientDashboard() {
 
     Promise.all([
       api.get("/api/foods/available"),
-      api.get(`/api/deliveries/recipient/${userId}`),
-      api.get("/api/users/agents")
+      api.get(`/api/deliveries/recipient/${userId}`)
     ])
-      .then(([foodResponse, deliveryResponse, agentResponse]) => {
+      .then(([foodResponse, deliveryResponse]) => {
         if (!active) return;
         const apiFoods = foodResponse.data.map(item => toUiFood(item, currentUser));
         const apiDeliveries = deliveryResponse.data.map(toWorkflowDelivery);
-        const registeredAgents = agentResponse.data.map(agent => ({
-          ...agent,
-          role: "deliveryAgent",
-          rating: "New",
-          eta: "Available for pickup",
-          serviceArea: "Available for this pickup",
-          isDemo: false
-        }));
         const reservations = apiDeliveries.map(item => item.reservation);
         const orders = apiDeliveries.map(item => item.order);
 
@@ -167,12 +159,35 @@ export default function RecipientDashboard() {
         setFoods(apiFoods);
         setSelectedFoods(reservations);
         setOrders(orders);
-        setAgents(registeredAgents);
       })
       .catch(requestError => {
         if (active) {
           setApiError(getApiErrorMessage(requestError, "Unable to load food from FoodBridge."));
         }
+      });
+
+    api.get("/api/users/agents")
+      .then(({ data }) => {
+        if (!active) return;
+        setAgents(data.map(agent => ({
+          ...agent,
+          name: agent.name || agent.email,
+          role: "deliveryAgent",
+          rating: "New",
+          eta: "Available for pickup",
+          serviceArea: "Available for this pickup"
+        })));
+      })
+      .catch(requestError => {
+        if (active) {
+          setApiError(getApiErrorMessage(
+            requestError,
+            "Unable to load delivery partners."
+          ));
+        }
+      })
+      .finally(() => {
+        if (active) setAgentsLoaded(true);
       });
 
     return () => { active = false; };
@@ -337,7 +352,7 @@ export default function RecipientDashboard() {
     if (!agent) {
       setFeedback({
         type: "error",
-        message: "No delivery courier is available. Refresh the courier list and try again."
+        message: "No registered delivery partner is available. Register a delivery-agent account first."
       });
       return;
     }
@@ -672,14 +687,30 @@ export default function RecipientDashboard() {
                             [food.key]: event.target.value
                           }))}
                         >
+                          {agents.length === 0 && (
+                            <option value="" disabled>
+                              {agentsLoaded
+                                ? "No registered delivery partners"
+                                : "Loading delivery partners..."}
+                            </option>
+                          )}
                           {agents.map(agent => (
                             <option key={agent.email} value={agent.email}>
-                              {agent.name} · ★ {agent.rating} · {agent.eta}
+                              {agent.name || agent.email} · ★ {agent.rating} · {agent.eta}
                             </option>
                           ))}
                         </select>
                         <span className="courier-availability">
-                          <span /> Couriers available for {food.location}
+                          <span />
+                          {agents.length > 0
+                            ? `Couriers available for ${food.location}`
+                            : (
+                              <>
+                                No registered couriers. <Link to="/register?role=deliveryAgent">
+                                  Register a delivery agent
+                                </Link>.
+                              </>
+                            )}
                         </span>
 
                         <div className="tip-heading">
@@ -750,6 +781,7 @@ export default function RecipientDashboard() {
                         <button
                           className="dashboard-button dashboard-button-primary"
                           type="button"
+                          disabled={agents.length === 0}
                           onClick={() => reserveFood(food)}
                         >
                           Reserve &amp; continue

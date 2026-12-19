@@ -35,7 +35,9 @@ export default function Register() {
     try {
       const response = await api.post("/api/users/register", {
         ...form,
-        role: form.role.toUpperCase()
+        role: form.role === "deliveryAgent"
+          ? "DELIVERY_AGENT"
+          : form.role.toUpperCase()
       });
       const user = {
         ...response.data,
