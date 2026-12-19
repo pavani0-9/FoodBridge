@@ -7,36 +7,12 @@ import {
   Truck
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import {
-  createPendingDeliveryOtps,
-  DELIVERY_OTP_DELAY_MS,
-  enrichReservations,
-  getExpiryDate,
-  releaseDueDeliveryOtps
-} from "../utils/foodWorkflow.js";
+import { api, getApiErrorMessage } from "../utils/api.js";
 import "./DashboardPages.css";
 
-function readDeliveries(email) {
-  const donations = JSON.parse(localStorage.getItem("foodDonations") || "[]");
-  const orders = JSON.parse(localStorage.getItem("foodOrders") || "[]");
-  return enrichReservations(
-    JSON.parse(localStorage.getItem("foodReservations") || "[]"),
-    donations,
-    orders
-  )
-    .filter(item => item.assignedAgentEmail === email)
-    .map(item => ({
-      ...item,
-      order: orders.find(order => order.id === item.orderId)
-    }));
-}
-
-function readOrders() {
-  return JSON.parse(localStorage.getItem("foodOrders") || "[]");
-}
-
 function formatExpiry(delivery) {
-  const expiry = getExpiryDate(delivery);
+  if (!delivery.expiryDate) return "Expiry not specified";
+  const expiry = new Date(`${delivery.expiryDate}T${delivery.expiryTime || "23:59"}`);
   return Number.isNaN(expiry.getTime())
     ? "Expiry not specified"
     : expiry.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
@@ -44,43 +20,40 @@ function formatExpiry(delivery) {
 
 export default function DeliveryAgentDashboard() {
   const user = JSON.parse(localStorage.getItem("foodUser") || "null");
-  const [deliveries, setDeliveries] = useState(
-    () => readDeliveries(user?.email)
-  );
-  const [orders, setOrders] = useState(readOrders);
+  const agentId = user?.id;
+  const [deliveries, setDeliveries] = useState([]);
   const [codes, setCodes] = useState({});
+  const [isLoading, setIsLoading] = useState(Boolean(agentId));
+  const [activeAction, setActiveAction] = useState(null);
+  const [error, setError] = useState("");
   const [feedback, setFeedback] = useState(null);
 
   useEffect(() => {
-    function syncDeliveries(event) {
-      if (event.key === "foodReservations") {
-        setDeliveries(readDeliveries(user?.email));
-      }
-      if (event.key === "foodOrders") {
-        setOrders(readOrders());
-        setDeliveries(readDeliveries(user?.email));
-      }
-    }
+    let active = true;
+    if (!agentId) return () => { active = false; };
 
-    window.addEventListener("storage", syncDeliveries);
-    return () => window.removeEventListener("storage", syncDeliveries);
-  }, [user?.email]);
+    api.get(`/api/deliveries/agent/${agentId}`)
+      .then(({ data }) => {
+        if (active) setDeliveries(data);
+      })
+      .catch(requestError => {
+        if (active) {
+          setError(getApiErrorMessage(requestError, "Unable to load assigned deliveries."));
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
 
-  useEffect(() => {
-    const releaseTimes = orders
-      .filter(order => Object.keys(order.pendingDeliveryOtps || {}).length > 0)
-      .map(order => Date.parse(order.otpAvailableAt))
-      .filter(Number.isFinite);
-    if (releaseTimes.length === 0) return undefined;
+    return () => { active = false; };
+  }, [agentId]);
 
-    const timeoutId = window.setTimeout(() => {
-      releaseDueDeliveryOtps();
-      setOrders(readOrders());
-      setDeliveries(readDeliveries(user?.email));
-    }, Math.max(0, Math.min(...releaseTimes) - Date.now()));
-
-    return () => window.clearTimeout(timeoutId);
-  }, [orders, user?.email]);
+  const activeDeliveries = deliveries.filter(
+    delivery => delivery.status !== "delivered"
+  );
+  const completedDeliveries = deliveries.filter(
+    delivery => delivery.status === "delivered"
+  );
 
   if (!user || user.role !== "deliveryAgent") {
     return (
@@ -88,193 +61,59 @@ export default function DeliveryAgentDashboard() {
         <section className="dashboard-empty">
           <span className="dashboard-empty-icon"><Truck size={26} /></span>
           <h1>Sign in as a delivery agent</h1>
-          <p>Log in with a delivery-agent account to view and complete assigned pickups.</p>
-          <Link className="dashboard-button dashboard-button-primary" to="/login">
-            Go to login
+          <p>Register a delivery-agent account to view and complete assigned pickups.</p>
+          <Link className="dashboard-button dashboard-button-primary" to="/register?role=deliveryAgent">
+            Register as a delivery agent
           </Link>
         </section>
       </main>
     );
   }
 
-  const activeDeliveries = deliveries.filter(
-    item => item.status === "assigned" || item.status === "agent_selected"
-  );
-  const completedDeliveries = deliveries.filter(item => item.status === "delivered");
-
-  function markOrderArrived(delivery) {
-    const allOrders = readOrders();
-    const currentOrder = allOrders.find(order => order.id === delivery.orderId);
-    if (!currentOrder) {
-      setFeedback({
-        type: "error",
-        message: "This pickup has no matching order. Refresh the delivery list and try again."
+  async function markArrived(delivery) {
+    setError("");
+    setFeedback(null);
+    setActiveAction(delivery.id);
+    try {
+      await api.put(`/api/deliveries/${delivery.id}/arrive`, null, {
+        params: { agentId }
       });
-      return;
+      setDeliveries(current => current.map(item => item.id === delivery.id
+        ? { ...item, status: "arrived" }
+        : item));
+      setFeedback({ type: "success", message: "Arrival recorded. Ask the recipient for the OTP." });
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, "Unable to record arrival."));
+    } finally {
+      setActiveAction(null);
     }
-    if (!["agent_selected", "assigned", "in_progress", "arrived"].includes(currentOrder.status) ||
-      !(currentOrder.assignedAgentEmail || currentOrder.assignedAgentName)) {
-      setFeedback({
-        type: "error",
-        message: "A courier must be selected for this pickup before arrival can be recorded."
-      });
-      return;
-    }
-
-    const updatedOrders = allOrders.map(order => order.id === delivery.orderId
-      ? {
-        ...order,
-        status: "arrived",
-        arrivedAt: order.arrivedAt || new Date().toISOString()
-      }
-      : order);
-    localStorage.setItem("foodOrders", JSON.stringify(updatedOrders));
-    setOrders(updatedOrders);
-    setFeedback({
-      type: "success",
-      message: "Arrival recorded. The recipient can now pay the courier tip."
-    });
   }
 
-  function confirmCashTipReceived(orderId) {
-    const allOrders = readOrders();
-    const currentOrder = allOrders.find(order => order.id === orderId);
-    if (!currentOrder || currentOrder.status !== "arrived" ||
-      currentOrder.tipMethod !== "cash" || currentOrder.tipStatus !== "cash_reported") {
-      setFeedback({
-        type: "error",
-        message: "The recipient must report the cash tip before you can confirm receipt."
-      });
+  async function completeDelivery(event, delivery) {
+    event.preventDefault();
+    const otp = (codes[delivery.id] || "").trim();
+    if (!/^\d{6}$/.test(otp)) {
+      setFeedback({ type: "error", message: "Enter the recipient's 6-digit delivery code." });
       return;
     }
 
-    const confirmedAt = new Date();
-    const reservations = JSON.parse(localStorage.getItem("foodReservations") || "[]");
-    const clearedReservations = reservations.map(reservation =>
-      reservation.orderId === orderId && reservation.status !== "delivered"
-        ? { ...reservation, otp: "" }
-        : reservation
-    );
-    const updatedOrders = allOrders.map(order => order.id === orderId
-      ? {
-        ...order,
-        tipStatus: "cash_confirmed",
-        tipConfirmedAt: confirmedAt.toISOString(),
-        pendingDeliveryOtps: createPendingDeliveryOtps(clearedReservations, orderId),
-        otpAvailableAt: new Date(
-          confirmedAt.getTime() + DELIVERY_OTP_DELAY_MS
-        ).toISOString()
-      }
-      : order);
-    localStorage.setItem("foodReservations", JSON.stringify(clearedReservations));
-    localStorage.setItem("foodOrders", JSON.stringify(updatedOrders));
-    setOrders(updatedOrders);
-    setDeliveries(readDeliveries(user?.email));
-    setFeedback({
-      type: "success",
-      message: "Cash receipt confirmed. The OTP will be available automatically within 5 seconds."
-    });
-  }
-
-  function verifyDelivery(delivery) {
-    const suppliedCode = (codes[delivery.id] || "").trim();
-    if (!/^\d{6}$/.test(suppliedCode)) {
-      setFeedback({
-        type: "error",
-        message: "Enter the 6-digit code the recipient shared with you."
+    setError("");
+    setFeedback(null);
+    setActiveAction(delivery.id);
+    try {
+      await api.put(`/api/deliveries/${delivery.id}/complete`, null, {
+        params: { agentId, otp }
       });
-      return;
+      setDeliveries(current => current.map(item => item.id === delivery.id
+        ? { ...item, status: "delivered" }
+        : item));
+      setCodes(current => ({ ...current, [delivery.id]: "" }));
+      setFeedback({ type: "success", message: `Delivery of ${delivery.foodName} confirmed.` });
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, "Unable to confirm delivery."));
+    } finally {
+      setActiveAction(null);
     }
-
-    const donations = JSON.parse(localStorage.getItem("foodDonations") || "[]");
-    const allOrders = readOrders();
-    const allReservations = enrichReservations(
-      JSON.parse(localStorage.getItem("foodReservations") || "[]"),
-      donations,
-      allOrders
-    );
-    const current = allReservations.find(item => item.id === delivery.id);
-    if (!current || current.status !== "assigned" ||
-      current.assignedAgentEmail !== user.email) {
-      setDeliveries(readDeliveries(user.email));
-      setFeedback({
-        type: "error",
-        message: "This pickup is no longer assigned to you. The delivery list has been refreshed."
-      });
-      return;
-    }
-    if (!current.otp) {
-      setFeedback({
-        type: "error",
-        message: "The OTP is not available yet. It will appear within 5 seconds after payment confirmation."
-      });
-      return;
-    }
-    if (current.otp !== suppliedCode) {
-      setFeedback({
-        type: "error",
-        message: "That code does not match. Ask the recipient to check their reservation."
-      });
-      return;
-    }
-
-    const currentOrder = allOrders.find(order => order.id === current.orderId);
-    if (currentOrder?.status !== "arrived") {
-      setFeedback({
-        type: "error",
-        message: "Mark your arrival at the recipient before confirming the handoff."
-      });
-      return;
-    }
-    if (Number(currentOrder.tipAmount) > 0) {
-      const cashTipConfirmed = currentOrder.tipMethod === "cash" &&
-        currentOrder.tipStatus === "cash_confirmed";
-      const onlineTipRecorded = currentOrder.tipMethod !== "cash" &&
-        currentOrder.tipStatus === "upi_demo";
-      if (!cashTipConfirmed && !onlineTipRecorded) {
-        setFeedback({
-          type: "error",
-          message: "The recipient must record the courier tip payment before delivery confirmation."
-        });
-        return;
-      }
-    }
-
-    const deliveredAt = new Date().toISOString();
-    const updatedReservations = allReservations.map(item =>
-      item.id === delivery.id
-        ? { ...item, status: "delivered", otp: "", deliveredAt }
-        : item
-    );
-    const isCashTip = currentOrder?.tipMethod === "cash" &&
-      Number(currentOrder.tipAmount) > 0 &&
-      currentOrder.tipStatus === "cash_confirmed";
-    const updatedOrders = allOrders.map(order => {
-      if (order.id !== current.orderId) return order;
-      const orderShipments = updatedReservations.filter(
-        item => item.orderId === order.id
-      );
-      return {
-        ...order,
-        status: orderShipments.every(item => item.status === "delivered")
-          ? "delivered"
-          : order.status === "arrived"
-            ? "arrived"
-            : "in_progress",
-        tipStatus: isCashTip
-          ? "cash_collected"
-          : order.tipStatus
-      };
-    });
-    localStorage.setItem("foodReservations", JSON.stringify(updatedReservations));
-    localStorage.setItem("foodOrders", JSON.stringify(updatedOrders));
-    setDeliveries(readDeliveries(user.email));
-    setOrders(updatedOrders);
-    setCodes(currentCodes => ({ ...currentCodes, [delivery.id]: "" }));
-    setFeedback({
-      type: "success",
-      message: `Delivery of ${delivery.name} is confirmed.`
-    });
   }
 
   return (
@@ -310,11 +149,18 @@ export default function DeliveryAgentDashboard() {
           <div>
             <span className="panel-kicker">YOUR DELIVERY ROUTE</span>
             <h2>Assigned pickups</h2>
-            <p>Collect each item from its donor, then confirm the handoff with the recipient&apos;s OTP.</p>
+            <p>Record arrival, then verify the recipient&apos;s OTP to complete each handoff.</p>
           </div>
           <span className="panel-heading-icon delivery-heading-icon"><Truck size={20} /></span>
         </div>
 
+        {error && <p className="dashboard-feedback error" role="alert">{error}</p>}
+        {!agentId && (
+          <p className="dashboard-feedback" role="status">
+            Demo couriers are local-only. Register an agent account to receive backend assignments.
+            {" "}<Link to="/register?role=deliveryAgent">Register here</Link>
+          </p>
+        )}
         {feedback && (
           <p className={`dashboard-feedback ${feedback.type}`} role="status">
             {feedback.type === "success" ? <CheckCircle2 size={17} /> : <Clock3 size={17} />}
@@ -322,100 +168,34 @@ export default function DeliveryAgentDashboard() {
           </p>
         )}
 
-        {activeDeliveries.length > 0 ? (
+        {isLoading ? <p>Loading assigned pickups...</p> : activeDeliveries.length ? (
           <div className="agent-delivery-list">
-            {activeDeliveries.map(delivery => {
-              const order = orders.find(item => item.id === delivery.orderId) || delivery.order;
-              const orderTipDelivery = activeDeliveries.find(
-                item => item.orderId === delivery.orderId
-              );
-              const showOrderTip = orderTipDelivery?.id === delivery.id;
-              const waitingForOtpMessage = order?.tipStatus === "cash_reported"
-                ? "Waiting for you to confirm that you received the cash tip."
-                : ["cash_confirmed", "upi_demo"].includes(order?.tipStatus)
-                  ? delivery.otp
-                    ? "OTP ready. Enter the code the recipient shares with you."
-                    : "Payment confirmed. The OTP will be available automatically within 5 seconds."
-                  : Number(order?.tipAmount) > 0
-                    ? "Waiting for the recipient to complete courier tip payment."
-                    : "Waiting for the donor to confirm this pickup.";
-
-              return (
+            {activeDeliveries.map(delivery => (
               <article className="agent-delivery-card" key={delivery.id}>
                 <div className="agent-delivery-details">
                   <span className={`delivery-status status-${delivery.status}`}>
-                    {delivery.status === "assigned"
-                      ? order?.status === "arrived"
-                        ? delivery.otp ? "OTP ready" : "At recipient"
-                        : "Ready for delivery"
-                      : order?.tipStatus === "cash_reported"
-                        ? "Confirm cash receipt"
-                        : ["cash_confirmed", "upi_demo"].includes(order?.tipStatus)
-                          ? delivery.otp ? "OTP ready" : "OTP in 5 seconds"
-                          : "Courier selected"}
+                    {delivery.status === "arrived" ? "At recipient" : "Ready for delivery"}
                   </span>
-                  <h3>{delivery.quantity} kg {delivery.name}</h3>
+                  <h3>{delivery.quantity} kg {delivery.foodName}</h3>
                   <p><MapPin size={15} /> Pickup: {delivery.location}</p>
-                  <p>Donor: {delivery.donorName}</p>
-                  <p>Recipient: {delivery.recipientName || delivery.recipientEmail}</p>
-                  {showOrderTip && Number(order?.tipAmount) > 0 && (
-                    <p className="agent-tip-summary">
-                      Recipient tip: ₹{order.tipAmount} · {order.tipStatus === "cash_reported"
-                        ? "Cash reported"
-                        : ["cash_confirmed", "cash_collected"].includes(order.tipStatus)
-                          ? "Cash received"
-                          : order.tipStatus === "upi_demo"
-                            ? `${order.tipMethod} demo only`
-                            : "Pay when courier arrives"}
-                    </p>
-                  )}
+                  <p>Donor #{delivery.donorId} · Recipient #{delivery.recipientId}</p>
                   <small>Best before {formatExpiry(delivery)}</small>
                 </div>
-                {delivery.status === "agent_selected" && order?.status !== "arrived" ? (
-                  <div className="agent-arrival-action">
-                    <p>You can confirm arrival before payment. The OTP is released after payment is confirmed.</p>
-                    <button
-                      className="dashboard-button dashboard-button-primary"
-                      type="button"
-                      onClick={() => markOrderArrived(delivery)}
-                    >
-                      <MapPin size={16} /> Mark arrived at recipient
-                    </button>
-                  </div>
-                ) : delivery.status === "assigned" && order?.status !== "arrived" ? (
-                  <div className="agent-arrival-action">
-                    <p>The recipient pays the optional tip when you arrive.</p>
-                    <button
-                      className="dashboard-button dashboard-button-primary"
-                      type="button"
-                      onClick={() => markOrderArrived(delivery)}
-                    >
-                      <MapPin size={16} /> Mark arrived at recipient
-                    </button>
-                  </div>
-                ) : showOrderTip && order?.tipStatus === "cash_reported" ? (
-                  <div className="agent-arrival-action">
-                    <p>The recipient reported handing over ₹{order.tipAmount} cash. Confirm receipt to start the 5-second OTP timer.</p>
-                    <button
-                      className="dashboard-button dashboard-button-primary"
-                      type="button"
-                      onClick={() => confirmCashTipReceived(order.id)}
-                    >
-                      <CheckCircle2 size={16} /> Confirm cash tip received
-                    </button>
-                  </div>
-                ) : delivery.status === "assigned" && order?.status === "arrived" && !delivery.otp ? (
-                  <div className="agent-waiting-otp">
-                    <Clock3 size={18} />
-                    <span>{waitingForOtpMessage}</span>
-                  </div>
-                ) : delivery.status === "assigned" ? (
+                {delivery.status === "assigned" ? (
+                  <button
+                    className="dashboard-button dashboard-button-primary"
+                    type="button"
+                    disabled={activeAction === delivery.id}
+                    onClick={() => markArrived(delivery)}
+                  >
+                    <MapPin size={16} /> {activeAction === delivery.id
+                      ? "Updating..."
+                      : "Mark arrived"}
+                  </button>
+                ) : (
                   <form
                     className="otp-form"
-                    onSubmit={event => {
-                      event.preventDefault();
-                      verifyDelivery(delivery);
-                    }}
+                    onSubmit={event => completeDelivery(event, delivery)}
                   >
                     <label htmlFor={`otp-${delivery.id}`}>Recipient&apos;s 6-digit OTP</label>
                     <input
@@ -431,24 +211,23 @@ export default function DeliveryAgentDashboard() {
                         [delivery.id]: event.target.value.replace(/\D/g, "").slice(0, 6)
                       }))}
                     />
-                    <button className="dashboard-button dashboard-button-primary" type="submit">
+                    <button
+                      className="dashboard-button dashboard-button-primary"
+                      type="submit"
+                      disabled={activeAction === delivery.id}
+                    >
                       <CheckCircle2 size={16} /> Confirm delivery
                     </button>
                   </form>
-                ) : (
-                  <div className="agent-waiting-otp">
-                    <Clock3 size={18} />
-                    <span>{waitingForOtpMessage}</span>
-                  </div>
                 )}
               </article>
-            );})}
+            ))}
           </div>
         ) : (
           <div className="dashboard-empty delivery-empty">
             <span className="dashboard-empty-icon"><Truck size={24} /></span>
             <h3>No pickups assigned yet</h3>
-            <p>When a donor assigns you a pickup, it will appear here with the collection and handoff details.</p>
+            <p>Recipient reservations assigned to you will appear here.</p>
           </div>
         )}
 
@@ -457,8 +236,8 @@ export default function DeliveryAgentDashboard() {
             <h3><CheckCircle2 size={17} /> Recently delivered</h3>
             {completedDeliveries.slice().reverse().map(delivery => (
               <div className="completed-delivery" key={delivery.id}>
-                <span>{delivery.quantity} kg {delivery.name}</span>
-                <small>{delivery.recipientName} · {delivery.location}</small>
+                <span>{delivery.quantity} kg {delivery.foodName}</span>
+                <small>Recipient #{delivery.recipientId} · {delivery.location}</small>
                 <strong>Delivered</strong>
               </div>
             ))}

@@ -189,6 +189,7 @@ classDiagram
         <<enumeration>>
         DONOR
         RECIPIENT
+        DELIVERY_AGENT
     }
 
     class FoodStatus {
@@ -383,6 +384,7 @@ flowchart TB
 |---|---|---|
 | POST | `/api/users/register` | Register a user |
 | POST | `/api/users/login` | Log in a user |
+| GET | `/api/users/agents` | List delivery agents |
 
 ### Food APIs
 
@@ -393,9 +395,18 @@ flowchart TB
 | GET | `/api/foods/available` | Retrieve available donations |
 | GET | `/api/foods/donor/{id}` | Retrieve donations by donor |
 | GET | `/api/foods/recipient/{id}` | Retrieve donations by recipient |
-| PUT | `/api/foods/{id}/reserve?recipientId={id}` | Reserve a donation |
-| PUT | `/api/foods/{id}/complete` | Mark donation completed |
+| PUT | `/api/foods/{id}/reserve?recipientId={id}&agentId={id}` | Reserve a donation and assign a courier |
 | DELETE | `/api/foods/{id}` | Delete a donation |
+
+### Delivery APIs
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/deliveries/recipient/{id}` | View reservation status and delivery OTP |
+| GET | `/api/deliveries/agent/{id}` | View courier assignments |
+| GET | `/api/deliveries/donor/{id}` | View courier assignment status |
+| PUT | `/api/deliveries/{id}/arrive?agentId={id}` | Record courier arrival |
+| PUT | `/api/deliveries/{id}/complete?agentId={id}&otp={code}` | Verify OTP and complete delivery |
 
 ## 11. Sample API Requests
 
@@ -422,14 +433,11 @@ POST http://localhost:8080/api/foods
 ### Reserve Food
 
 ```http
-PUT http://localhost:8080/api/foods/1/reserve?recipientId=2
+PUT http://localhost:8080/api/foods/1/reserve?recipientId=2&agentId=3
 ```
 
-### Complete Food Donation
-
-```http
-PUT http://localhost:8080/api/foods/1/complete
-```
+Delivery agents confirm arrival, then complete a handoff using the OTP shown
+to the recipient.
 
 ## 12. Database Design
 
@@ -445,7 +453,7 @@ FoodBridge uses MySQL as its relational database.
 | name | User name |
 | email | User email |
 | password | User password |
-| role | Donor or Recipient |
+| role | Donor, Recipient, or Delivery Agent |
 
 ### FoodDonation Table
 
@@ -453,12 +461,26 @@ FoodBridge uses MySQL as its relational database.
 |---|---|
 | id | Unique donation identifier |
 | foodName | Name of the food |
+| category | Food category |
 | quantity | Available quantity |
 | location | Pickup location |
+| manufactureDate / manufactureTime | When the food was prepared |
 | expiryDate | Food expiry date |
+| expiryTime | Food expiry time |
 | donorId | Donor identifier |
 | recipientId | Recipient identifier |
 | status | Current donation status |
+
+### Delivery Table
+
+| Field | Description |
+|---|---|
+| foodId | Reserved food listing |
+| donorId | Donor identifier |
+| recipientId | Recipient identifier |
+| agentId | Assigned courier identifier |
+| status | Assigned, arrived, or delivered |
+| otp | One-time delivery code |
 
 ## 13. Application Structure
 
@@ -570,20 +592,19 @@ The Vite development server typically runs at:
 http://localhost:5173
 ```
 
+Donor, recipient, and delivery-agent registration and login use the backend user
+APIs. The donor dashboard publishes and loads listings through `/api/foods`;
+recipients load available listings, reserve a full listing with a courier, and
+view their delivery OTP. Couriers record arrival and confirm handoff with the
+OTP. To use a backend at another address, set
+`VITE_API_BASE_URL` in `frontend/.env.local` (for example,
+`VITE_API_BASE_URL=http://localhost:8080`) and restart the frontend.
+
 ## 15. Testing
 
-Postman was used to test the backend REST APIs.
-
-The following food operations have been tested:
-
-- Adding a food donation.
-- Retrieving all donations.
-- Retrieving available donations.
-- Retrieving donations by donor ID.
-- Retrieving donations by recipient ID.
-- Reserving an available donation.
-- Marking a reserved donation as completed.
-- Deleting a donation.
+The backend tests and end-to-end API checks require a local MySQL database
+configured with valid credentials. Delivery assignment and OTP endpoints should
+be verified against that configured database.
 
 The backend test suite can be executed using:
 
@@ -591,7 +612,9 @@ The backend test suite can be executed using:
 .\mvnw.cmd clean test
 ```
 
-Authentication and complete frontend-backend integration require final end-to-end verification.
+The backend API calls require the Spring Boot application and MySQL database to
+be running. Built-in demo courier accounts still use local prototype data;
+registered delivery agents use the backend.
 
 ## 16. Team Contributions
 
@@ -612,7 +635,7 @@ Git and GitHub are used for version control and collaboration.
 - Recipients should inspect food before accepting it.
 - The platform does not independently verify food quality or safety.
 - The MVP supports reservation of an entire food listing.
-- Delivery volunteers, maps, payments, AI recommendations, and email notifications are outside the current scope.
+- Real courier payments, maps, AI recommendations, and email notifications are outside the current scope.
 - Role-based authorization and ownership validation require further implementation and verification.
 - Concurrent reservation protection should be strengthened before production deployment.
 
@@ -641,8 +664,9 @@ https://github.com/pavani0-9/FoodBridge
 
 Run the app from the `frontend` directory with `npm install` followed by `npm run dev`.
 
-The prototype supports donor, recipient, and delivery-agent accounts. Donors can list food as Hot, Cool (including curd and ice cream), Sweet, Fruits, or Vegetables. Matching food from the same location is shown as one listing; a reservation is allocated to the contributing donors, prioritizing the soonest expiry. Recipients choose an available courier at checkout. For tipped deliveries, pickup OTPs become available automatically within five seconds after courier payment is confirmed; for no-tip deliveries, the donor generates the OTP when confirming the pickup. The selected agent confirms delivery with each code.
-
-Recipients can add an optional courier tip. When the courier or recipient confirms arrival, the recipient can record handing over a cash tip for courier confirmation or choose a demo PhonePe, Google Pay, or Paytm payment. For cash, the courier confirms receipt before the five-second OTP timer starts. Online methods do not open a payment app or charge money. Built-in demo couriers are always available; sign in as `asha@foodbridge.demo` with password `demo123` to test an agent handoff.
-
-This workflow stores accounts, inventory, reservations, tips, and one-time codes in browser `localStorage`. It is for demonstration only: it does not provide production authentication, secure server-side OTP verification, SMS delivery, real UPI payments, or transactional inventory updates.
+The donor, recipient, and delivery-agent screens use the Spring Boot APIs for
+registration, login, food listings, reservations, courier assignment, and OTP
+verification. A reservation covers the entire listing because that is what the
+backend supports. Courier tips and payment processing are not implemented.
+Demo courier accounts remain local prototype data; register an agent account
+for backend-connected deliveries.

@@ -7,8 +7,10 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import com.sample.foodbridge.models.User;
+import com.sample.foodbridge.models.Role;
 import com.sample.foodbridge.dto.*;
 import com.sample.foodbridge.repository.UserRepository;
+import java.util.List;
 
 @Service
 public class UserService {
@@ -80,5 +82,16 @@ public class UserService {
             user.getEmail(),
             user.getRole()
         );
+    }
+
+    public List<UserResponse> getDeliveryAgents() {
+        return userRepository.findByRole(Role.DELIVERY_AGENT).stream()
+            .map(user -> new UserResponse(
+                user.getId(),
+                user.getName(),
+                user.getEmail(),
+                user.getRole()
+            ))
+            .toList();
     }
 }

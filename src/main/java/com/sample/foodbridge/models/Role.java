@@ -1,5 +1,6 @@
 package com.sample.foodbridge.models;
 public enum Role {
     DONOR,
-    RECIPIENT
+    RECIPIENT,
+    DELIVERY_AGENT
 }

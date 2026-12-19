@@ -5,6 +5,7 @@ import {
   demoDeliveryAgents,
   getDashboardPath
 } from "../utils/foodWorkflow.js";
+import { api, getApiErrorMessage, toUiRole } from "../utils/api.js";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -14,32 +15,46 @@ export default function Register() {
     ? requestedRole
     : "donor";
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [form, setForm] = useState({
     name: "", email: "", password: "", role: initialRole
   });
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
+    setError("");
 
-    const users = JSON.parse(localStorage.getItem("foodUsers") || "[]");
-
-    if (users.some(user => user.email === form.email) ||
-      demoDeliveryAgents.some(agent => agent.email === form.email)) {
-      setError("This email is already registered. Please log in instead.");
+    if (demoDeliveryAgents.some(agent =>
+      agent.email.toLowerCase() === form.email.trim().toLowerCase()
+    )) {
+      setError("This demo courier email is reserved. Please choose another email.");
       return;
     }
 
-    users.push(form);
-    localStorage.setItem("foodUsers", JSON.stringify(users));
-    localStorage.setItem("foodUser", JSON.stringify(form));
+    setIsSubmitting(true);
+    try {
+      const response = await api.post("/api/users/register", {
+        ...form,
+        role: form.role.toUpperCase()
+      });
+      const user = {
+        ...response.data,
+        role: toUiRole(response.data.role)
+      };
 
-    navigate(getDashboardPath(form.role));
+      localStorage.setItem("foodUser", JSON.stringify(user));
+      navigate(getDashboardPath(user.role));
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, "Unable to register. Please try again."));
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
     <div className="form-container">
       <h2>Create Account</h2>
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} aria-busy={isSubmitting}>
         {error && <p className="form-message error" role="alert">{error}</p>}
         <input placeholder="Full Name" required
           value={form.name}
@@ -58,7 +73,9 @@ export default function Register() {
           <option value="deliveryAgent">Delivery Agent</option>
         </select>
 
-        <button className="btn" type="submit">Register</button>
+        <button className="btn" type="submit" disabled={isSubmitting}>
+          {isSubmitting ? "Creating account..." : "Register"}
+        </button>
       </form>
     </div>
   );
