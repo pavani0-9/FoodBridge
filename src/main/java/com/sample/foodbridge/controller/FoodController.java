@@ -6,6 +6,7 @@ import com.sample.foodbridge.service.FoodService;
 
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+import java.math.BigDecimal;
 
 @RestController
 @RequestMapping("/api/foods")
@@ -49,8 +50,9 @@ public class FoodController {
     public FoodDonation reserveFood(
             @PathVariable Long id,
             @RequestParam Long recipientId,
-            @RequestParam Long agentId) {
-        return foodService.reserveFood(id, recipientId, agentId);
+            @RequestParam Long agentId,
+            @RequestParam(defaultValue = "0") BigDecimal tipAmount) {
+        return foodService.reserveFood(id, recipientId, agentId, tipAmount);
     }
 
     @DeleteMapping("/{id}")

@@ -115,6 +115,9 @@ public class DeliveryService {
         FoodDonation food = foodRepository.findById(delivery.getFoodId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Food donation not found"));
+        User donor = getUser(delivery.getDonorId());
+        User recipient = getUser(delivery.getRecipientId());
+        User agent = getUser(delivery.getAgentId());
         return new DeliveryResponse(
                 delivery.getId(),
                 food.getId(),
@@ -125,9 +128,22 @@ public class DeliveryService {
                 food.getExpiryDate(),
                 food.getExpiryTime(),
                 delivery.getDonorId(),
+                donor.getName(),
+                donor.getEmail(),
                 delivery.getRecipientId(),
+                recipient.getName(),
+                recipient.getEmail(),
                 delivery.getAgentId(),
+                agent.getName(),
+                agent.getEmail(),
                 delivery.getStatus().name().toLowerCase(),
+                delivery.getTipAmount(),
                 includeOtp ? delivery.getOtp() : null);
+    }
+
+    private User getUser(Long userId) {
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "User not found"));
     }
 }

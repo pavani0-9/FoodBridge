@@ -408,6 +408,9 @@ flowchart TB
 | PUT | `/api/deliveries/{id}/arrive?agentId={id}` | Record courier arrival |
 | PUT | `/api/deliveries/{id}/complete?agentId={id}&otp={code}` | Verify OTP and complete delivery |
 
+Reservations may include an optional `tipAmount` query parameter (₹0–₹500).
+The amount is saved for display only; no payment is charged.
+
 ## 11. Sample API Requests
 
 ### Add Food Donation

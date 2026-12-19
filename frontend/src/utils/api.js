@@ -40,3 +40,66 @@ export function toUiFood(food, user) {
     status: food.status?.toLowerCase() || "available"
   };
 }
+
+export function formatLocalTime(time) {
+  if (!time) return "";
+  const [hours, minutes] = time.split(":").map(Number);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return time;
+  return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true
+  });
+}
+
+export function toWorkflowDelivery(delivery) {
+  const orderId = `delivery-${delivery.id}`;
+  const deliveryStatus = delivery.status?.toLowerCase() || "assigned";
+  const status = deliveryStatus === "delivered" ? "delivered" : "assigned";
+  const reservation = {
+    id: delivery.id,
+    serverDeliveryId: delivery.id,
+    orderId,
+    foodId: delivery.foodId,
+    name: delivery.foodName,
+    category: delivery.category || "Other",
+    quantity: Number.parseFloat(delivery.quantity) || 0,
+    location: delivery.location || "",
+    expiryDate: delivery.expiryDate || "",
+    expiryTime: delivery.expiryTime || "23:59",
+    donorId: delivery.donorId,
+    donorName: delivery.donorName,
+    donorEmail: delivery.donorEmail,
+    recipientId: delivery.recipientId,
+    recipientName: delivery.recipientName,
+    recipientEmail: delivery.recipientEmail,
+    assignedAgentId: delivery.agentId,
+    assignedAgentName: delivery.agentName,
+    assignedAgentEmail: delivery.agentEmail,
+    status,
+    otp: delivery.otp || "",
+    tipAmount: Number(delivery.tipAmount) || 0,
+    createdAt: new Date().toISOString()
+  };
+  const order = {
+    id: orderId,
+    recipientId: delivery.recipientId,
+    recipientName: delivery.recipientName,
+    recipientEmail: delivery.recipientEmail,
+    name: delivery.foodName,
+    category: delivery.category || "Other",
+    quantity: reservation.quantity,
+    location: delivery.location || "",
+    assignedAgentId: delivery.agentId,
+    assignedAgentName: delivery.agentName,
+    assignedAgentEmail: delivery.agentEmail,
+    tipAmount: reservation.tipAmount,
+    tipMethod: "cash",
+    tipStatus: reservation.tipAmount > 0 ? "pending_arrival" : "none",
+    status: deliveryStatus,
+    pendingDeliveryOtps: {},
+    createdAt: reservation.createdAt
+  };
+
+  return { reservation, order };
+}

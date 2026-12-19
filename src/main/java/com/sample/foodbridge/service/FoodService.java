@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.security.SecureRandom;
+import java.math.BigDecimal;
 import java.util.List;
 
 
@@ -66,7 +67,8 @@ public class FoodService {
     }
 
     @Transactional
-    public FoodDonation reserveFood(Long id, Long recipientId, Long agentId) {
+    public FoodDonation reserveFood(
+            Long id, Long recipientId, Long agentId, BigDecimal tipAmount) {
         FoodDonation food = foodRepository.findById(id)
                 .orElseThrow(() ->
                         new ResponseStatusException(
@@ -92,6 +94,11 @@ public class FoodService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Invalid recipient or delivery agent");
         }
+        if (tipAmount == null || tipAmount.signum() < 0 ||
+                tipAmount.compareTo(BigDecimal.valueOf(500)) > 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Tip must be between 0 and 500");
+        }
 
         food.setStatus(FoodStatus.RESERVED);
         food.setRecipientId(recipientId);
@@ -103,6 +110,7 @@ public class FoodService {
         delivery.setRecipientId(recipientId);
         delivery.setAgentId(agentId);
         delivery.setOtp(String.format("%06d", secureRandom.nextInt(1_000_000)));
+        delivery.setTipAmount(tipAmount);
         deliveryRepository.save(delivery);
 
         return reservedFood;
