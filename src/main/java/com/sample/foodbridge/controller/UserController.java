@@ -2,6 +2,7 @@ package com.sample.foodbridge.controller;
 
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.ResponseEntity;
+import java.util.List;
 
 import com.sample.foodbridge.dto.*;
 import com.sample.foodbridge.service.UserService;
@@ -33,5 +34,10 @@ public class UserController {
         return ResponseEntity.ok(
             userService.login(request)
         );
+    }
+
+    @GetMapping("/agents")
+    public ResponseEntity<List<UserResponse>> getDeliveryAgents() {
+        return ResponseEntity.ok(userService.getDeliveryAgents());
     }
 }

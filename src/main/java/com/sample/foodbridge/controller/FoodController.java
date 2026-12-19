@@ -48,13 +48,9 @@ public class FoodController {
     @PutMapping("/{id}/reserve")
     public FoodDonation reserveFood(
             @PathVariable Long id,
-            @RequestParam Long recipientId) {
-        return foodService.reserveFood(id, recipientId);
-    }
-
-    @PutMapping("/{id}/complete")
-    public FoodDonation completeFood(@PathVariable Long id) {
-        return foodService.completeFood(id);
+            @RequestParam Long recipientId,
+            @RequestParam Long agentId) {
+        return foodService.reserveFood(id, recipientId, agentId);
     }
 
     @DeleteMapping("/{id}")
