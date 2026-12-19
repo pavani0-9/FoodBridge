@@ -101,7 +101,7 @@ function groupReservations(reservations, orders) {
 function getShipmentStatus(status, tipStatus, hasOtp) {
   if (status === "delivered") return "Delivered";
   if (!hasOtp && tipStatus === "cash_reported") return "Waiting for cash confirmation";
-  if (!hasOtp && ["cash_confirmed", "upi_demo"].includes(tipStatus)) return "OTP available in 2 min";
+  if (!hasOtp && ["cash_confirmed", "upi_demo"].includes(tipStatus)) return "OTP available in 5 sec";
   if (status === "assigned") return "Agent assigned";
   if (status === "agent_selected") return "Courier selected";
   return "Waiting for agent";
@@ -258,7 +258,7 @@ export default function RecipientDashboard() {
       type: "success",
       message: method === "cash"
         ? "Cash tip recorded. The courier must confirm receipt before the OTP timer starts."
-        : "Demo UPI payment recorded. The OTP will appear automatically in 2 minutes."
+        : "Demo UPI payment recorded. The OTP will appear automatically within 5 seconds."
     });
   }
 
@@ -663,7 +663,7 @@ export default function RecipientDashboard() {
                             ? "The courier has arrived"
                             : "Pay your courier tip at delivery"}</h4>
                           <p>{order.status === "arrived"
-                            ? `Pay your ₹${order.tipAmount} tip now. Your OTP will be available automatically 2 minutes after payment is confirmed.`
+                            ? `Pay your ₹${order.tipAmount} tip now. Your OTP will be available automatically within 5 seconds after payment is confirmed.`
                             : `₹${order.tipAmount} tip · Payment options unlock when the courier arrives.`}</p>
                         </div>
                         <div className="tip-payment-options" aria-label="Choose arrival payment method">
@@ -723,12 +723,12 @@ export default function RecipientDashboard() {
                   )}
                   {order.status === "arrived" && order.tipStatus === "cash_confirmed" && !order.otpReleasedAt && (
                     <p className="arrival-tip-status">
-                      Cash receipt confirmed. Your OTP will appear automatically 2 minutes after confirmation.
+                      Cash receipt confirmed. Your OTP will appear automatically within 5 seconds after confirmation.
                     </p>
                   )}
                   {order.status === "arrived" && order.tipStatus === "upi_demo" && !order.otpReleasedAt && (
                     <p className="arrival-tip-status">
-                      Demo online payment recorded. No money was transferred. Your OTP will appear automatically in 2 minutes.
+                      Demo online payment recorded. No money was transferred. Your OTP will appear automatically within 5 seconds.
                     </p>
                   )}
 
@@ -749,7 +749,7 @@ export default function RecipientDashboard() {
                         {shipment.status === "agent_selected" && (
                           <p className="shipment-help">
                             <Truck size={15} /> {shipment.assignedAgentName} is selected. {order.tipAmount > 0
-                              ? "The OTP is released 2 minutes after courier payment is confirmed."
+                              ? "The OTP is released within 5 seconds after courier payment is confirmed."
                               : "The donor will confirm the pickup and generate your OTP."}
                           </p>
                         )}
@@ -767,7 +767,7 @@ export default function RecipientDashboard() {
                             {order.tipStatus === "cash_reported"
                               ? "Waiting for the courier to confirm receipt of your cash tip."
                               : ["cash_confirmed", "upi_demo"].includes(order.tipStatus)
-                                ? "Payment confirmed. Your OTP will appear automatically in 2 minutes."
+                                ? "Payment confirmed. Your OTP will appear automatically within 5 seconds."
                                 : "Waiting for courier payment confirmation before the OTP timer starts."}
                           </p>
                         )}

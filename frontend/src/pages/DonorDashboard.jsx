@@ -73,7 +73,7 @@ function getOtpProgressMessage(request) {
   if (["cash_confirmed", "upi_demo"].includes(request.tipStatus)) {
     return request.otp
       ? "Courier payment is confirmed. The OTP is available to the recipient and agent."
-      : "Payment is confirmed. The OTP will be available automatically in 2 minutes.";
+      : "Payment is confirmed. The OTP will be available automatically within 5 seconds.";
   }
   return "The OTP will be generated after the courier tip is confirmed.";
 }

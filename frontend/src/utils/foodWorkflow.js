@@ -38,7 +38,7 @@ export const tipPaymentMethods = [
   { id: "paytm", label: "Paytm" }
 ];
 
-export const DELIVERY_OTP_DELAY_MS = 2 * 60 * 1000;
+export const DELIVERY_OTP_DELAY_MS = 5 * 1000;
 
 export function getDashboardPath(role) {
   if (role === "donor") return "/donor";

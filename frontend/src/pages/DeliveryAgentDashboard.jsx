@@ -172,7 +172,7 @@ export default function DeliveryAgentDashboard() {
     setDeliveries(readDeliveries(user?.email));
     setFeedback({
       type: "success",
-      message: "Cash receipt confirmed. The OTP will be available automatically in 2 minutes."
+      message: "Cash receipt confirmed. The OTP will be available automatically within 5 seconds."
     });
   }
 
@@ -206,7 +206,7 @@ export default function DeliveryAgentDashboard() {
     if (!current.otp) {
       setFeedback({
         type: "error",
-        message: "The OTP is not available yet. It will appear 2 minutes after payment confirmation."
+        message: "The OTP is not available yet. It will appear within 5 seconds after payment confirmation."
       });
       return;
     }
@@ -335,7 +335,7 @@ export default function DeliveryAgentDashboard() {
                 : ["cash_confirmed", "upi_demo"].includes(order?.tipStatus)
                   ? delivery.otp
                     ? "OTP ready. Enter the code the recipient shares with you."
-                    : "Payment confirmed. The OTP will be available automatically in 2 minutes."
+                    : "Payment confirmed. The OTP will be available automatically within 5 seconds."
                   : Number(order?.tipAmount) > 0
                     ? "Waiting for the recipient to complete courier tip payment."
                     : "Waiting for the donor to confirm this pickup.";
@@ -351,7 +351,7 @@ export default function DeliveryAgentDashboard() {
                       : order?.tipStatus === "cash_reported"
                         ? "Confirm cash receipt"
                         : ["cash_confirmed", "upi_demo"].includes(order?.tipStatus)
-                          ? delivery.otp ? "OTP ready" : "OTP in 2 minutes"
+                          ? delivery.otp ? "OTP ready" : "OTP in 5 seconds"
                           : "Courier selected"}
                   </span>
                   <h3>{delivery.quantity} kg {delivery.name}</h3>
@@ -395,7 +395,7 @@ export default function DeliveryAgentDashboard() {
                   </div>
                 ) : showOrderTip && order?.tipStatus === "cash_reported" ? (
                   <div className="agent-arrival-action">
-                    <p>The recipient reported handing over ₹{order.tipAmount} cash. Confirm receipt to start the 2-minute OTP timer.</p>
+                    <p>The recipient reported handing over ₹{order.tipAmount} cash. Confirm receipt to start the 5-second OTP timer.</p>
                     <button
                       className="dashboard-button dashboard-button-primary"
                       type="button"
