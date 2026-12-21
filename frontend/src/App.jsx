@@ -6,6 +6,7 @@ import Register from "./pages/Register.jsx";
 import DonorDashboard from "./pages/DonorDashboard.jsx";
 import RecipientDashboard from "./pages/RecipientDashboard.jsx";
 import DeliveryAgentDashboard from "./pages/DeliveryAgentDashboard.jsx";
+import Feedback from "./pages/Feedback.jsx";
 import Navbar from "./components/Navbar.jsx";
 
 export default function App() {
@@ -19,6 +20,7 @@ export default function App() {
         <Route path="/donor" element={<DonorDashboard />} />
         <Route path="/recipient" element={<RecipientDashboard />} />
         <Route path="/agent" element={<DeliveryAgentDashboard />} />
+        <Route path="/feedback" element={<Feedback />} />
       </Routes>
     </BrowserRouter>
   );

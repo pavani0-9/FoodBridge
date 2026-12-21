@@ -33,6 +33,7 @@ export default function Navbar() {
       >
         <Link to="/" onClick={closeMenu}>Home</Link>
         <a href="/#how-it-works" onClick={closeMenu}>How it works</a>
+        <Link to="/feedback" onClick={closeMenu}>Feedback</Link>
         <Link to="/login" onClick={closeMenu}>Log in</Link>
         <Link to="/register" className="nav-cta" onClick={closeMenu}>
           Join the community <ArrowRight size={16} />

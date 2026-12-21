@@ -1296,6 +1296,73 @@
   background: #f0f5eb;
 }
 
+.donor-feedback-panel {
+  margin-top: 20px;
+}
+
+.donor-food-feedback-list {
+  display: grid;
+  gap: 12px;
+}
+
+.donor-food-feedback-card {
+  padding: 17px 18px;
+  border: 1px solid #e6ede3;
+  border-radius: 15px;
+  background: #fbfcf9;
+}
+
+.donor-food-feedback-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.donor-food-feedback-heading h3 {
+  margin: 0;
+  color: #304b38;
+  font-size: 15px;
+}
+
+.donor-food-feedback-heading > div:first-child > span {
+  display: block;
+  margin-top: 5px;
+  color: #879188;
+  font-size: 11px;
+}
+
+.donor-food-feedback-rating {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  color: #ce8d2d;
+  font-size: 12px;
+}
+
+.donor-food-feedback-message {
+  margin: 13px 0;
+  color: #58695e;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.donor-food-feedback-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e9eee6;
+  color: #879188;
+  font-size: 11px;
+}
+
+.donor-feedback-empty {
+  min-height: 150px;
+}
+
 .delivery-status {
   display: inline-flex;
   align-items: center;

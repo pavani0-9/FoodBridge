@@ -5,8 +5,14 @@ import {
   Clock3,
   Leaf,
   MapPin,
+  MessageSquareText,
   PackagePlus,
   Plus,
+<<<<<<< Updated upstream
+=======
+  Star,
+  Truck,
+>>>>>>> Stashed changes
   Utensils
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -28,8 +34,57 @@ const emptyFood = {
 
 const foodCategories = ["Hot", "Cool", "Sweet", "Fruits", "Vegetables"];
 
+<<<<<<< Updated upstream
 function formatStatus(status) {
   return status.charAt(0).toUpperCase() + status.slice(1);
+=======
+function readDonations() {
+  return JSON.parse(localStorage.getItem("foodDonations") || "[]");
+}
+
+function readDeliveryRequests() {
+  const donations = readDonations();
+  return enrichReservations(
+    JSON.parse(localStorage.getItem("foodReservations") || "[]"),
+    donations,
+    JSON.parse(localStorage.getItem("foodOrders") || "[]")
+  );
+}
+
+function readFoodFeedback() {
+  return JSON.parse(localStorage.getItem("foodFeedback") || "[]");
+}
+
+function readDeliveryAgents() {
+  return getAvailableDeliveryAgents(
+    JSON.parse(localStorage.getItem("foodUsers") || "[]")
+  );
+}
+
+function getDeliveryStatus(status) {
+  if (status === "delivered") return "Delivered";
+  if (status === "assigned") return "Agent assigned";
+  if (status === "agent_selected") return "Courier selected";
+  return "Needs an agent";
+}
+
+function getOtpProgressMessage(request) {
+  if (Number(request.tipAmount) <= 0) {
+    return request.otp
+      ? "OTP is shared in the recipient's reservations."
+      : "Confirm this pickup to generate its OTP.";
+  }
+  if (request.otp) return "Courier payment is confirmed. The OTP is available to the recipient and agent.";
+  if (request.tipStatus === "cash_reported") {
+    return "Waiting for the courier to confirm cash receipt before starting the OTP timer.";
+  }
+  if (["cash_confirmed", "upi_demo"].includes(request.tipStatus)) {
+    return request.otp
+      ? "Courier payment is confirmed. The OTP is available to the recipient and agent."
+      : "Payment is confirmed. The OTP will be available automatically within 5 seconds.";
+  }
+  return "The OTP will be generated after the courier tip is confirmed.";
+>>>>>>> Stashed changes
 }
 
 export default function DonorDashboard() {
@@ -38,16 +93,34 @@ export default function DonorDashboard() {
   const userName = user?.name;
   const userEmail = user?.email;
   const [food, setFood] = useState(emptyFood);
+<<<<<<< Updated upstream
   const [donations, setDonations] = useState([]);
   const [deliveries, setDeliveries] = useState([]);
   const [isLoading, setIsLoading] = useState(Boolean(userId));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+=======
+  const [donations, setDonations] = useState(readDonations);
+  const [deliveryRequests, setDeliveryRequests] = useState(readDeliveryRequests);
+  const [foodFeedback, setFoodFeedback] = useState(readFoodFeedback);
+  const [agents, setAgents] = useState(readDeliveryAgents);
+  const [selectedAgents, setSelectedAgents] = useState({});
+>>>>>>> Stashed changes
   const [formFeedback, setFormFeedback] = useState("");
 
   useEffect(() => {
+<<<<<<< Updated upstream
     let active = true;
     if (!userId) return () => { active = false; };
+=======
+    function syncStoredData(event) {
+      if (event.key === "foodDonations") setDonations(readDonations());
+      if (event.key === "foodReservations") setDeliveryRequests(readDeliveryRequests());
+      if (event.key === "foodOrders") setDeliveryRequests(readDeliveryRequests());
+      if (event.key === "foodFeedback") setFoodFeedback(readFoodFeedback());
+      if (event.key === "foodUsers") setAgents(readDeliveryAgents());
+    }
+>>>>>>> Stashed changes
 
     const currentUser = { id: userId, name: userName, email: userEmail };
     Promise.all([
@@ -86,9 +159,21 @@ export default function DonorDashboard() {
     );
   }
 
+<<<<<<< Updated upstream
   const availableDonations = donations.filter(item => item.status === "available");
   const reservedDonations = donations.filter(item => item.status === "reserved");
   const completedDonations = donations.filter(item => item.status === "completed");
+=======
+  const myDonations = donations.filter(item => item.donorEmail === user.email);
+  const myDeliveryRequests = deliveryRequests.filter(
+    item => item.donorEmail === user.email
+  );
+  const myFoodFeedback = foodFeedback
+    .filter(item => item.donorEmail?.trim().toLowerCase() === user.email?.trim().toLowerCase())
+    .slice()
+    .sort((left, right) => Date.parse(right.submittedAt) - Date.parse(left.submittedAt));
+  const availableDonations = myDonations.filter(item => Number(item.quantity) > 0);
+>>>>>>> Stashed changes
   const totalQuantity = availableDonations.reduce(
     (total, item) => total + item.quantity,
     0
@@ -361,6 +446,57 @@ export default function DonorDashboard() {
             <span className="dashboard-empty-icon"><Clock3 size={24} /></span>
             <h3>No reservations yet</h3>
             <p>Recipient reservations will appear here.</p>
+          </div>
+        )}
+      </section>
+
+      <section className="dashboard-panel donor-feedback-panel">
+        <div className="panel-heading">
+          <span className="panel-heading-icon"><MessageSquareText size={19} /></span>
+          <div>
+            <span className="panel-kicker">HEAR FROM YOUR COMMUNITY</span>
+            <h2>Food item feedback</h2>
+            <p>Feedback recipients left about your donated food.</p>
+          </div>
+        </div>
+
+        {myFoodFeedback.length > 0 ? (
+          <div className="donor-food-feedback-list">
+            {myFoodFeedback.map(item => {
+              const submittedDate = new Date(item.submittedAt);
+              const formattedDate = Number.isNaN(submittedDate.getTime())
+                ? "Date unavailable"
+                : submittedDate.toLocaleDateString();
+
+              return (
+                <article className="donor-food-feedback-card" key={item.id}>
+                  <div className="donor-food-feedback-heading">
+                    <div>
+                      <h3>{item.itemName}</h3>
+                      <span>{item.quantity} kg order</span>
+                    </div>
+                    <div
+                      className="donor-food-feedback-rating"
+                      aria-label={`${item.rating} out of 5 stars`}
+                    >
+                      <Star size={16} fill="currentColor" />
+                      <strong>{item.rating}/5</strong>
+                    </div>
+                  </div>
+                  <p className="donor-food-feedback-message">{item.message}</p>
+                  <div className="donor-food-feedback-meta">
+                    <span>From {item.recipientName || "Recipient"}</span>
+                    <time dateTime={item.submittedAt}>{formattedDate}</time>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="dashboard-empty donor-feedback-empty">
+            <span className="dashboard-empty-icon"><MessageSquareText size={23} /></span>
+            <h3>No feedback yet</h3>
+            <p>Recipient feedback for your food listings will appear here.</p>
           </div>
         )}
       </section>
